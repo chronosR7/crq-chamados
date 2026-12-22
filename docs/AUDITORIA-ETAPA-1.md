@@ -2,7 +2,7 @@
 
 ## Escopo
 
-Cadastro patrimonial, categorias, filtros e integração aditiva com a aplicação de chamados existente. A auditoria de código foi executada em branch local baseada no commit de produção Cloudflare `d685da02bf6008c6b8ae377632abdf9c12f71ad3`. A migração aditiva foi aplicada ao Supabase ativo pelo SQL Editor; a `main` do Cloudflare não foi publicada nem alterada.
+Cadastro patrimonial, categorias, filtros e integração aditiva com a aplicação de chamados existente. A funcionalidade está publicada na `main` do Cloudflare pelo commit `73eacef` e a correção de rolagem/acessibilidade está publicada pelo commit `8b447e2`. A migração aditiva foi aplicada ao Supabase ativo pelo SQL Editor.
 
 ## Evidência executada
 
@@ -12,11 +12,14 @@ Cadastro patrimonial, categorias, filtros e integração aditiva com a aplicaç�
 - `npm audit fix` aplicou atualizações compatíveis no lockfile; depois, `npm audit` passou sem vulnerabilidades.
 - Cobertura nova de domínio: autorização TIC, filtros combinados, busca por patrimônio/nome/série/local/tipo e validação de categoria e tipo.
 - `git diff --check` — passou, sem erros de whitespace.
-- Observação de ambiente: os comandos passaram em Node 26.13.1; o projeto declara Node 22 (`>=22 <23`).
+- Validação repetida sob Node `v22.24.0`, conforme `.node-version` e `engines`: `npm run check` — 5 arquivos e 22 testes passaram; `npm run build` — passou.
+- `npm audit --omit=dev` — nenhuma vulnerabilidade nas dependências de produção.
 - Pré-verificação no banco: tabelas `assets` e `asset_audit_events` não existiam; `departments.id` é `text`, `profiles.id` é `uuid`, e `current_user_role()` retorna `text` com `SECURITY DEFINER`. A migração foi corrigida para usar a chave departamental `text`.
 - Teste transacional no Supabase: perfil TIC inseriu ativo e leu seu evento de auditoria; perfil não TIC não leu o ativo e recebeu bloqueio de RLS ao tentar inserir. A transação foi revertida.
 - Teste transacional no Supabase: uma edição TIC gerou um evento `updated`; exclusão direta foi recusada. O teste foi revertido.
 - Verificação pós-teste: ambas as tabelas permanecem vazias; RLS ativa nas duas, com três políticas em `assets` e uma em `asset_audit_events`.
+- Verificação de publicação: a `main` remota aponta para `8b447e2`; o check Cloudflare Pages desse commit concluiu com sucesso. O bundle CSS servido no domínio de produção contém a regra que reexibe as barras de rolagem.
+- Verificação da tela autenticada: a rota Patrimônio TIC carregou para o perfil TIC, exibindo zero ativos. Nenhum ativo de teste foi gravado em produção.
 
 ## Alterações auditadas
 
@@ -28,15 +31,16 @@ Cadastro patrimonial, categorias, filtros e integração aditiva com a aplicaç�
 - `supabase-assets-rollback.sql` remove somente os objetos novos e interrompe se ativos ou eventos já tiverem sido registrados.
 - As categorias iniciais são fixas no código e validadas também por constraint no banco.
 
-## Limitações que impedem o aceite final
+## Limitações que impedem o aceite integral
 
 - O Supabase Free não oferece backup agendado; não foi feito dump integral do banco. O rollback disponível é de código e da estrutura nova, não um snapshot completo dos dados atuais.
 - O SQL Editor mostrou alerta destrutivo ao testar o rollback; a execução foi cancelada. A reversão está revisada e protegida por checagem de linhas, mas ainda não foi executada nem validada no banco.
 - A CLI Supabase está instalada, mas não autenticada; o ambiente não dispõe de Docker nem `pg_dump`.
 - A migração foi aplicada pelo SQL Editor e ainda não foi registrada no histórico oficial de migrations da CLI.
-- A `main` do Cloudflare ainda não recebeu o frontend da Etapa 1. Portanto, o teste de interface com login real TIC e não TIC ainda não foi executado.
-- O projeto declara Node 22; checks e build passaram em Node 26.13.1, mas devem ser repetidos sob a versão declarada.
+- Cadastro e edição não foram submetidos pela interface contra a base real, para evitar deixar dados de teste permanentes. A UI TIC foi aberta; a restrição de perfil não TIC foi validada por teste automatizado de rota e por teste de RLS transacional anterior, mas não por uma sessão visual de usuário não TIC.
+- O rollback SQL não foi executado no banco ativo, pois a operação remove tabelas e funções. Seu comportamento está revisado, mas a execução real permanece sem evidência.
+- Não foi criado um dump restaurável do banco de produção; portanto, não há backup de restauração comprovado.
 
 ## Decisão
 
-**Etapa 1 continua em andamento.** Os checks de código e a autorização no banco passaram. O aceite final ainda depende de testar a interface com usuários TIC/não TIC, validar persistência e edição pelo frontend e decidir a estratégia de publicação no Cloudflare. A tela não está em produção.
+**Etapa 1 está publicada, mas ainda não recebeu aceite integral.** Checks, build, autorização no banco e publicação passaram. Para o aceite integral ainda faltam uma prova de persistência via UI sem inserir dados fictícios na base oficial, um backup restaurável comprovado e a sincronização segura do histórico de migrações. Os limites e riscos acima devem ser resolvidos antes de declarar a etapa sem pendências.
