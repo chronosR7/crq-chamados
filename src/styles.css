@@ -11859,3 +11859,142 @@ html.low-power-mode .nav-button.notification-nav-button.has-unread .nav-notifica
     flex: 0 0 auto !important;
   }
 }
+
+/* Cadastro patrimonial da Etapa 1 */
+.assets-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.assets-summary-panel,
+.assets-summary-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.assets-summary-panel h2 {
+  margin: 4px 0;
+}
+
+.assets-summary-panel p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.assets-summary-metrics span {
+  display: grid;
+  justify-items: center;
+  min-width: 90px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.assets-summary-metrics strong {
+  color: var(--brand-strong);
+  font-size: 1.35rem;
+}
+
+.assets-form-panel summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.assets-form-panel[open] summary {
+  margin-bottom: 16px;
+}
+
+.asset-form-grid,
+.asset-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.asset-form-grid label,
+.asset-filters label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.asset-form-grid input,
+.asset-form-grid select,
+.asset-form-grid textarea,
+.asset-filters input,
+.asset-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.asset-notes-field {
+  grid-column: span 2;
+}
+
+.asset-form-actions {
+  align-self: end;
+  margin: 0;
+}
+
+.asset-form-error {
+  grid-column: 1 / -1;
+}
+
+.asset-filters {
+  grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(140px, 1fr)) auto;
+  margin: 12px 0 16px;
+}
+
+.asset-status {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.asset-status-em_uso { color: var(--teal); }
+.asset-status-estoque { color: var(--blue); }
+.asset-status-manutencao { color: var(--amber); }
+.asset-status-baixado { color: var(--muted); }
+
+#assets-table-body td small {
+  display: block;
+  margin-top: 3px;
+}
+
+@media (max-width: 980px) {
+  .asset-filters {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .assets-summary-panel,
+  .assets-summary-metrics {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .assets-summary-metrics {
+    flex-direction: row;
+    align-self: stretch;
+    justify-content: flex-start;
+  }
+
+  .asset-form-grid,
+  .asset-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .asset-notes-field {
+    grid-column: auto;
+  }
+}

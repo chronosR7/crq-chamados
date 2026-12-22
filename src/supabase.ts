@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { createUuid } from './id';
+import type { Asset, AssetInput, AssetCategory, AssetStatus } from './assets';
 import { validateAttachment } from './files';
 import type { AppData, Attachment, Channel, Department, KnowledgeTutorial, NotificationItem, Priority, Role, Ticket, TicketEvent, TicketStatus, TicketType, User } from './types';
 
@@ -35,6 +36,48 @@ export const supabase = supabaseUrl && supabaseAnonKey
 // Verifica se o serviço do Supabase está ativo e configurado
 export function isSupabaseConfigured() {
   return Boolean(supabase);
+}
+
+export async function loadAssetsFromSupabase(): Promise<Asset[]> {
+  if (!supabase) throw new Error('Supabase não configurado.');
+  const { data, error } = await supabase
+    .from('assets')
+    .select('id, asset_number, category, device_type, hostname, serial_number, department_id, location, responsible_user_id, status, notes, created_at, updated_at')
+    .order('asset_number');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row: any) => ({
+    id: row.id,
+    assetNumber: row.asset_number,
+    category: row.category as AssetCategory,
+    deviceType: row.device_type,
+    hostname: row.hostname || undefined,
+    serialNumber: row.serial_number || undefined,
+    departmentId: row.department_id || undefined,
+    location: row.location || undefined,
+    responsibleUserId: row.responsible_user_id || undefined,
+    status: row.status as AssetStatus,
+    notes: row.notes || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  }));
+}
+
+export async function saveAssetInSupabase(asset: AssetInput) {
+  if (!supabase) throw new Error('Supabase não configurado.');
+  const { error } = await supabase.from('assets').upsert({
+    id: asset.id,
+    asset_number: asset.assetNumber.trim(),
+    category: asset.category,
+    device_type: asset.deviceType,
+    hostname: asset.hostname?.trim() || null,
+    serial_number: asset.serialNumber?.trim() || null,
+    department_id: asset.departmentId || null,
+    location: asset.location?.trim() || null,
+    responsible_user_id: asset.responsibleUserId || null,
+    status: asset.status,
+    notes: asset.notes?.trim() || null
+  }, { onConflict: 'id' });
+  if (error) throw new Error(error.message);
 }
 
 export async function loadKnowledgeTutorials(): Promise<KnowledgeTutorial[]> {

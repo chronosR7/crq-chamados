@@ -73,9 +73,11 @@ import { renderLoginView } from './login-view';
 import { createUuid } from './id';
 import { ATTACHMENT_ACCEPT, MAX_ATTACHMENT_BYTES, validateAttachment } from './files';
 import { activeUsersForDepartment, authorizedDepartmentIds, canUserSeeTicket, reportRangeError } from './ticket-rules';
-import { completeOwnProfileInSupabase, createNotificationsInSupabase, createTemporaryPasswordInSupabase, createTicketEventInSupabase, createTicketInSupabase, createUserInSupabase, deleteDepartmentFromSupabase, deleteKnowledgeTutorial, deleteTicketFromSupabase, deleteUserFromSupabase, deleteUserNotificationsFromSupabase, emptyTrashInSupabase, isSupabaseConfigured, loadDataFromSupabase, loadKnowledgeTutorials, markNotificationsReadInSupabase, saveDataToSupabase, saveKnowledgeTutorial, supabase, updateManagedUserInSupabase, updateTicketInSupabase, uploadTicketAttachments } from './supabase';
+import { completeOwnProfileInSupabase, createNotificationsInSupabase, createTemporaryPasswordInSupabase, createTicketEventInSupabase, createTicketInSupabase, createUserInSupabase, deleteDepartmentFromSupabase, deleteKnowledgeTutorial, deleteTicketFromSupabase, deleteUserFromSupabase, deleteUserNotificationsFromSupabase, emptyTrashInSupabase, isSupabaseConfigured, loadAssetsFromSupabase, loadDataFromSupabase, loadKnowledgeTutorials, markNotificationsReadInSupabase, saveDataToSupabase, saveKnowledgeTutorial, supabase, updateManagedUserInSupabase, updateTicketInSupabase, uploadTicketAttachments } from './supabase';
 import { getPublicAppUrl } from './app-url';
 import { mountAccessibilityCenter, renderAccessibilityPage } from './accessibility';
+import { bindAssetsView, renderAssetsView } from './assets-view';
+import { canAccessAssetManagement, type Asset } from './assets';
 import type { AppData, Attachment, AuthMode, Department, KnowledgeStep, KnowledgeTutorial, NotificationItem, Priority, Role, RuntimeState, Ticket, TicketEvent, TicketStatus, TicketType, User, View } from './types';
 
 // Configurações e limites globais
@@ -213,6 +215,9 @@ const categoryOptions = [
 
 // Dados em memória e estado padrão da navegação
 let data: AppData = createInitialData();
+let assets: Asset[] = [];
+let assetsLoaded = false;
+let assetsLoadError: string | undefined;
 
 const defaultState: RuntimeState = {
   view: "dashboard",
@@ -273,6 +278,18 @@ async function reloadOperationalDataForUser(userId: string, attempts = 3): Promi
   data = remote;
   ensureSeedData();
   return data.users.find((user) => user.id === userId);
+}
+
+async function refreshAssetsFromServer() {
+  assetsLoaded = false;
+  assetsLoadError = undefined;
+  try {
+    assets = await loadAssetsFromSupabase();
+  } catch (error) {
+    assetsLoadError = error instanceof Error ? error.message : "Não foi possível carregar o patrimônio.";
+  } finally {
+    assetsLoaded = true;
+  }
 }
 
 async function refreshFromServer() {
@@ -821,12 +838,15 @@ function applyBulmaComponentClasses() {
 
 function render() {
   if (!app) return;
+  const user = currentUser();
+  if (state.view === "assets" && user && !canAccessAssetManagement(user.role)) {
+    state.view = "dashboard";
+  }
   const currentView = state.currentUserId ? (state.view ?? 'dashboard') : '__login__';
   const viewChanged = currentView !== _lastView;
   _lastView = currentView;
 
   try {
-    const user = currentUser();
     app.innerHTML = user ? renderShell(user) : renderLogin();
     applyBulmaComponentClasses();
     mountAccessibilityCenter();
@@ -1094,6 +1114,7 @@ function renderShell(user: User) {
               ${user.role !== "usuario" ? navButton("users", "contact-round", "Usuários & Acessos") : ""}
               ${user.role === "tic" ? navButton("departments", "folder-open", "Departamentos") : ""}
               ${user.role !== "usuario" ? navButton("reports", "file-text", "Relatórios") : ""}
+              ${user.role === "tic" ? navButton("assets", "monitor-up", "Patrimônio TIC") : ""}
               ${navButton("knowledge", "book-open", "Base de conhecimento")}
               ${navButton("notifications", "bell", "Notificações", unread)}
               ${user.role === "tic" ? navButton("trash", "trash-2", "Lixeira") : ""}
@@ -1219,6 +1240,7 @@ function viewTitle(user: User) {
     trash: "Lixeira",
     departments: "Departamentos",
     reports: "Relatórios",
+    assets: "Patrimônio TIC",
     knowledge: "Base de conhecimento",
     settings: "Configurações",
     accessibility: "Acessibilidade"
@@ -1235,6 +1257,12 @@ function renderView(user: User) {
   if (state.view === "notifications") return renderNotifications(user);
   if (state.view === "trash") return renderTrash(user);
   if (state.view === "departments") return renderDepartments(user);
+  if (state.view === "assets") {
+    if (!canAccessAssetManagement(user.role)) return renderCleanDashboard(user);
+    if (!assetsLoaded) return `<section class="panel"><p class="empty-state">Carregando patrimônio…</p></section>`;
+    if (assetsLoadError) return `<section class="panel"><p class="form-error" role="alert">Não foi possível carregar os ativos: ${escapeHtml(assetsLoadError)}</p><button id="assets-retry" class="primary-button" type="button">Tentar novamente</button></section>`;
+    return renderAssetsView(assets, data.departments, data.users);
+  }
   if (state.view === "reports" && user.role !== "usuario") return renderReports(user);
   if (state.view === "knowledge") return renderKnowledgeBase(user);
   if (state.view === "settings") return renderSettings(user);
@@ -3500,6 +3528,8 @@ function bindEvents() {
     btn.addEventListener("click", () => {
       const view = btn.dataset.view as View | undefined;
       if (!view) return;
+      const user = currentUser();
+      if (view === "assets" && !canAccessAssetManagement(user?.role)) return;
       state.view = view;
       if (view === "tickets") {
         state.selectedTicketId = undefined;
@@ -3510,7 +3540,13 @@ function bindEvents() {
         try { localStorage.setItem("crq-sidebar-collapsed", "true"); } catch (err) {}
       }
       render();
+      if (view === "assets" && canAccessAssetManagement(user?.role)) {
+        void refreshAssetsFromServer().then(render);
+      }
     });
+  });
+  document.querySelector<HTMLButtonElement>("#assets-retry")?.addEventListener("click", () => {
+    void refreshAssetsFromServer().then(render);
   });
 
   document.querySelector<HTMLButtonElement>("#toggle-users-btn")?.addEventListener("click", () => {
@@ -3642,6 +3678,12 @@ function bindEvents() {
   bindDepartmentForms();
   bindReports();
   bindKnowledgeBase();
+  if (state.view === "assets" && currentUser()?.role === "tic" && assetsLoaded && !assetsLoadError) {
+    bindAssetsView(async () => {
+      await refreshAssetsFromServer();
+      render();
+    });
+  }
   bindSettingsForm();
 }
 
@@ -5504,6 +5546,7 @@ const VALID_VIEWS: View[] = [
   "new-ticket",
   "users",
   "notifications",
+  "assets",
   "trash",
   "departments",
   "reports",
@@ -5583,6 +5626,7 @@ function restoreViewState() {
     if (user) {
       if (state.view === "users" && user.role === "usuario") state.view = "dashboard";
       if (state.view === "departments" && user.role !== "tic") state.view = "dashboard";
+      if (state.view === "assets" && !canAccessAssetManagement(user.role)) state.view = "dashboard";
       if (state.view === "trash" && user.role !== "tic") state.view = "dashboard";
       if (state.view === "reports" && user.role === "usuario") state.view = "dashboard";
     }
@@ -5596,6 +5640,12 @@ window.addEventListener("popstate", () => {
     if (user) {
       if (hash === "users" && user.role === "usuario") return;
       if (hash === "departments" && user.role !== "tic") return;
+      if (hash === "assets" && !canAccessAssetManagement(user.role)) {
+        state.view = "dashboard";
+        history.replaceState(null, "", "#dashboard");
+        render();
+        return;
+      }
       if (hash === "trash" && user.role !== "tic") return;
       if (hash === "reports" && user.role === "usuario") return;
       state.view = hash;
@@ -6282,6 +6332,10 @@ async function init() {
     void startRealtime(restoredUser);
   }
   restoreViewState();
+
+  if (restoredUser && restoredUser.role === "tic" && state.view === "assets") {
+    await refreshAssetsFromServer();
+  }
 
   render();
   void autoStartDueScheduledTickets();
