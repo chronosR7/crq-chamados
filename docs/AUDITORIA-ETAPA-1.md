@@ -19,7 +19,8 @@ Cadastro patrimonial, categorias, filtros e integração aditiva com a aplicaç�
 - Teste transacional no Supabase: uma edição TIC gerou um evento `updated`; exclusão direta foi recusada. O teste foi revertido.
 - Verificação pós-teste: ambas as tabelas permanecem vazias; RLS ativa nas duas, com três políticas em `assets` e uma em `asset_audit_events`.
 - Verificação de publicação: a `main` remota aponta para `8b447e2`; o check Cloudflare Pages desse commit concluiu com sucesso. O bundle CSS servido no domínio de produção contém a regra que reexibe as barras de rolagem.
-- Verificação da tela autenticada: a rota Patrimônio TIC carregou para o perfil TIC, exibindo zero ativos. Nenhum ativo de teste foi gravado em produção.
+- Verificação da tela autenticada: cadastro e edição foram executados pela UI TIC contra o Supabase de produção; o registro permaneceu após recarregar a página.
+- O SQL Editor confirmou dois eventos reais de auditoria para o registro fictício temporário `TESTE-ETAPA1-20261222`: `created` e `updated`. O registro foi criado a pedido para demonstração e permanece no inventário até o usuário concluir a visualização e solicitar a remoção.
 
 ## Alterações auditadas
 
@@ -37,10 +38,10 @@ Cadastro patrimonial, categorias, filtros e integração aditiva com a aplicaç�
 - O SQL Editor mostrou alerta destrutivo ao testar o rollback; a execução foi cancelada. A reversão está revisada e protegida por checagem de linhas, mas ainda não foi executada nem validada no banco.
 - A CLI Supabase está instalada, mas não autenticada; o ambiente não dispõe de Docker nem `pg_dump`.
 - A migração foi aplicada pelo SQL Editor e ainda não foi registrada no histórico oficial de migrations da CLI.
-- Cadastro e edição não foram submetidos pela interface contra a base real, para evitar deixar dados de teste permanentes. A UI TIC foi aberta; a restrição de perfil não TIC foi validada por teste automatizado de rota e por teste de RLS transacional anterior, mas não por uma sessão visual de usuário não TIC.
+- A restrição de perfil não TIC foi validada por teste automatizado de rota e por teste de RLS transacional; não foi usada uma sessão visual de usuário não TIC.
 - O rollback SQL não foi executado no banco ativo, pois a operação remove tabelas e funções. Seu comportamento está revisado, mas a execução real permanece sem evidência.
 - Não foi criado um dump restaurável do banco de produção; portanto, não há backup de restauração comprovado.
 
 ## Decisão
 
-**Etapa 1 está publicada, mas ainda não recebeu aceite integral.** Checks, build, autorização no banco e publicação passaram. Para o aceite integral ainda faltam uma prova de persistência via UI sem inserir dados fictícios na base oficial, um backup restaurável comprovado e a sincronização segura do histórico de migrações. Os limites e riscos acima devem ser resolvidos antes de declarar a etapa sem pendências.
+**Etapa 1 passou na validação funcional do fluxo TIC.** Checks, build, inclusão, edição, persistência após reload, eventos de auditoria e testes de autorização passaram. O registro de demonstração permanece visível a pedido do usuário. A ausência de sessão visual não TIC, backup restaurável e histórico de migration sincronizado ficam registrados como pendências operacionais; qualquer nova alteração de schema em produção permanece bloqueada até revisão de backup e migração.

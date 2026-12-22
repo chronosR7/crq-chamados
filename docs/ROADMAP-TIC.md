@@ -27,11 +27,10 @@
 
 ## Estado atual
 
-- Etapa atual: **1 — Cadastro Patrimonial, Categorias e Filtros**, publicada, ainda sem aceite integral. Evidências e pendências: `AUDITORIA-ETAPA-1.md`.
+- Etapa atual: **2 — Inventário Automático via OCS**. A Etapa 1 passou na validação funcional do perfil TIC; evidências e pendências operacionais: `AUDITORIA-ETAPA-1.md`.
 - `main` publicada no Cloudflare Pages: commit `8b447e2` (corrige visibilidade das barras e rolagem por teclado; a funcionalidade de patrimônio entrou no commit `73eacef`).
 - Branch local de trabalho: `feature/etapa-1-patrimonio-tic`.
 - Node `v22.24.0`: TypeScript/check passou com 5 arquivos e 22 testes; build passou.
-- Migração de ativos aplicada ao Supabase ativo pelo SQL Editor; tabelas e RLS existem e ambas estavam sem linhas na última verificação.
-- O teste transacional anterior comprovou operações TIC, auditoria por trigger e bloqueio RLS para não TIC; foi revertido integralmente.
-- Não foram feitos cadastros artificiais permanentes na interface de produção. Backup restaurável não foi comprovado, rollback não foi executado e migration history da CLI não está sincronizado.
-- Etapa 2 **ainda não iniciada**. A integração OCS depende de confirmar onde o servidor OCS está instalado, versão/API REST e conectividade a partir de um serviço on-premise. Credenciais não devem ser enviadas ao navegador nem registradas neste repositório.
+- Migração de ativos aplicada ao Supabase ativo pelo SQL Editor; RLS bloqueia não TIC. A validação transacional e a validação pela UI (create/update/reload) passaram; o registro fictício `TESTE-ETAPA1-20261222` permanece temporariamente para demonstração, com eventos `created` e `updated` na trilha.
+- Backup restaurável não foi comprovado, rollback não foi executado e migration history da CLI não está sincronizado. Estas pendências são bloqueios para novas migrações no Supabase de produção, não para desenvolvimento isolado da Etapa 2.
+- O usuário informou que OCS já está rodando. A integração não deve ser chamada diretamente pelo frontend: a API REST OCS é GET-only e sua autenticação é configurada no Apache; o sincronizador deve ficar on-premise e enviar somente um escopo validado ao backend. Confirmar versão, sistema operacional e habilitação da API antes de conectar.
