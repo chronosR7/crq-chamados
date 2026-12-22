@@ -5,7 +5,7 @@ export type Role = "usuario" | "gestor" | "tic";
 export type AuthMode = "login" | "signup" | "reset" | "update-password";
 
 // Páginas/telas disponíveis na navegação
-export type View = "dashboard" | "tickets" | "new-ticket" | "users" | "notifications" | "trash" | "departments" | "assets" | "reports" | "knowledge" | "settings" | "accessibility";
+export type View = "dashboard" | "tickets" | "new-ticket" | "users" | "notifications" | "trash" | "departments" | "assets" | "asset-form" | "reports" | "knowledge" | "settings" | "accessibility";
 
 // Status possíveis de um chamado durante seu ciclo de vida
 export type TicketStatus = "novo" | "atribuido" | "planejado" | "pendente" | "solucionado" | "fechado" | "excluido";
@@ -160,6 +160,7 @@ export interface RuntimeState {
   authMode: AuthMode;
   loginRole: Role;
   editingUserId?: string;
+  selectedAssetId?: string;
   sidebarCollapsed?: boolean;
   onlineUsersExpanded?: boolean;
 }

@@ -76,7 +76,7 @@ import { activeUsersForDepartment, authorizedDepartmentIds, canUserSeeTicket, re
 import { completeOwnProfileInSupabase, createNotificationsInSupabase, createTemporaryPasswordInSupabase, createTicketEventInSupabase, createTicketInSupabase, createUserInSupabase, deleteDepartmentFromSupabase, deleteKnowledgeTutorial, deleteTicketFromSupabase, deleteUserFromSupabase, deleteUserNotificationsFromSupabase, emptyTrashInSupabase, isSupabaseConfigured, loadAssetsFromSupabase, loadDataFromSupabase, loadKnowledgeTutorials, markNotificationsReadInSupabase, saveDataToSupabase, saveKnowledgeTutorial, supabase, updateManagedUserInSupabase, updateTicketInSupabase, uploadTicketAttachments } from './supabase';
 import { getPublicAppUrl } from './app-url';
 import { mountAccessibilityCenter, renderAccessibilityPage } from './accessibility';
-import { bindAssetsView, renderAssetsView } from './assets-view';
+import { bindAssetFormView, bindAssetsView, renderAssetFormView, renderAssetsView } from './assets-view';
 import { canAccessAssetManagement, type Asset } from './assets';
 import type { AppData, Attachment, AuthMode, Department, KnowledgeStep, KnowledgeTutorial, NotificationItem, Priority, Role, RuntimeState, Ticket, TicketEvent, TicketStatus, TicketType, User, View } from './types';
 
@@ -1241,6 +1241,7 @@ function viewTitle(user: User) {
     departments: "Departamentos",
     reports: "Relatórios",
     assets: "Patrimônio TIC",
+    "asset-form": state.selectedAssetId ? "Editar patrimônio" : "Novo patrimônio",
     knowledge: "Base de conhecimento",
     settings: "Configurações",
     accessibility: "Acessibilidade"
@@ -1257,10 +1258,11 @@ function renderView(user: User) {
   if (state.view === "notifications") return renderNotifications(user);
   if (state.view === "trash") return renderTrash(user);
   if (state.view === "departments") return renderDepartments(user);
-  if (state.view === "assets") {
+  if (state.view === "assets" || state.view === "asset-form") {
     if (!canAccessAssetManagement(user.role)) return renderCleanDashboard(user);
     if (!assetsLoaded) return `<section class="panel"><p class="empty-state">Carregando patrimônio…</p></section>`;
     if (assetsLoadError) return `<section class="panel"><p class="form-error" role="alert">Não foi possível carregar os ativos: ${escapeHtml(assetsLoadError)}</p><button id="assets-retry" class="primary-button" type="button">Tentar novamente</button></section>`;
+    if (state.view === "asset-form") return renderAssetFormView(assets, data.departments, data.users, state.selectedAssetId);
     return renderAssetsView(assets, data.departments, data.users);
   }
   if (state.view === "reports" && user.role !== "usuario") return renderReports(user);
@@ -3529,7 +3531,7 @@ function bindEvents() {
       const view = btn.dataset.view as View | undefined;
       if (!view) return;
       const user = currentUser();
-      if (view === "assets" && !canAccessAssetManagement(user?.role)) return;
+      if ((view === "assets" || view === "asset-form") && !canAccessAssetManagement(user?.role)) return;
       state.view = view;
       if (view === "tickets") {
         state.selectedTicketId = undefined;
@@ -3540,7 +3542,7 @@ function bindEvents() {
         try { localStorage.setItem("crq-sidebar-collapsed", "true"); } catch (err) {}
       }
       render();
-      if (view === "assets" && canAccessAssetManagement(user?.role)) {
+      if ((view === "assets" || view === "asset-form") && canAccessAssetManagement(user?.role)) {
         void refreshAssetsFromServer().then(render);
       }
     });
@@ -3680,7 +3682,24 @@ function bindEvents() {
   bindKnowledgeBase();
   if (state.view === "assets" && currentUser()?.role === "tic" && assetsLoaded && !assetsLoadError) {
     bindAssetsView(async () => {
+      state.selectedAssetId = undefined;
+      state.view = "asset-form";
+      render();
+    }, (asset) => {
+      state.selectedAssetId = asset.id;
+      state.view = "asset-form";
+      render();
+    });
+  }
+  if (state.view === "asset-form" && currentUser()?.role === "tic" && assetsLoaded && !assetsLoadError) {
+    bindAssetFormView(state.selectedAssetId, async () => {
+      state.view = "assets";
+      state.selectedAssetId = undefined;
       await refreshAssetsFromServer();
+      render();
+    }, () => {
+      state.view = "assets";
+      state.selectedAssetId = undefined;
       render();
     });
   }
@@ -5539,6 +5558,7 @@ function bindNotifications() {
 const CURRENT_VIEW_STORAGE_KEY = "crq-current-view";
 const SELECTED_TICKET_STORAGE_KEY = "crq-selected-ticket-id";
 const TICKET_DETAIL_OPEN_STORAGE_KEY = "crq-ticket-detail-open";
+const SELECTED_ASSET_STORAGE_KEY = "crq-selected-asset-id";
 
 const VALID_VIEWS: View[] = [
   "dashboard",
@@ -5547,6 +5567,7 @@ const VALID_VIEWS: View[] = [
   "users",
   "notifications",
   "assets",
+  "asset-form",
   "trash",
   "departments",
   "reports",
@@ -5574,6 +5595,8 @@ function saveViewState() {
       } else {
         localStorage.removeItem(TICKET_DETAIL_OPEN_STORAGE_KEY);
       }
+      if (state.selectedAssetId) localStorage.setItem(SELECTED_ASSET_STORAGE_KEY, state.selectedAssetId);
+      else localStorage.removeItem(SELECTED_ASSET_STORAGE_KEY);
     } else {
       clearSavedViewState();
     }
@@ -5585,6 +5608,7 @@ function clearSavedViewState() {
     localStorage.removeItem(CURRENT_VIEW_STORAGE_KEY);
     localStorage.removeItem(SELECTED_TICKET_STORAGE_KEY);
     localStorage.removeItem(TICKET_DETAIL_OPEN_STORAGE_KEY);
+    localStorage.removeItem(SELECTED_ASSET_STORAGE_KEY);
     if (window.location.hash) {
       history.replaceState(null, "", window.location.pathname);
     }
@@ -5617,6 +5641,8 @@ function restoreViewState() {
       }
     }
 
+    state.selectedAssetId = localStorage.getItem(SELECTED_ASSET_STORAGE_KEY) || undefined;
+
     const savedDetailOpen = localStorage.getItem(TICKET_DETAIL_OPEN_STORAGE_KEY);
     if (savedDetailOpen === "true") {
       state.ticketDetailOpen = true;
@@ -5627,6 +5653,7 @@ function restoreViewState() {
       if (state.view === "users" && user.role === "usuario") state.view = "dashboard";
       if (state.view === "departments" && user.role !== "tic") state.view = "dashboard";
       if (state.view === "assets" && !canAccessAssetManagement(user.role)) state.view = "dashboard";
+      if (state.view === "asset-form" && !canAccessAssetManagement(user.role)) state.view = "dashboard";
       if (state.view === "trash" && user.role !== "tic") state.view = "dashboard";
       if (state.view === "reports" && user.role === "usuario") state.view = "dashboard";
     }
@@ -5640,7 +5667,7 @@ window.addEventListener("popstate", () => {
     if (user) {
       if (hash === "users" && user.role === "usuario") return;
       if (hash === "departments" && user.role !== "tic") return;
-      if (hash === "assets" && !canAccessAssetManagement(user.role)) {
+      if ((hash === "assets" || hash === "asset-form") && !canAccessAssetManagement(user.role)) {
         state.view = "dashboard";
         history.replaceState(null, "", "#dashboard");
         render();
@@ -6333,7 +6360,7 @@ async function init() {
   }
   restoreViewState();
 
-  if (restoredUser && restoredUser.role === "tic" && state.view === "assets") {
+  if (restoredUser && restoredUser.role === "tic" && (state.view === "assets" || state.view === "asset-form")) {
     await refreshAssetsFromServer();
   }
 

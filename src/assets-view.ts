@@ -79,26 +79,8 @@ export function renderAssetsView(assets: Asset[], departments: Department[], use
       <section class="panel assets-summary-panel">
         <div><span class="section-kicker">Patrimônio TIC</span><h2>Dispositivos do Conselho</h2><p>Cadastro patrimonial e identificação dos equipamentos.</p></div>
         <div class="assets-summary-metrics"><span><strong>${assets.length}</strong> ativos</span><span><strong>${computers}</strong> computadores</span></div>
+        <button id="asset-create-button" class="primary-button" type="button"><i data-lucide="plus"></i>Novo patrimônio</button>
       </section>
-
-      <details class="panel assets-form-panel" id="asset-form-panel">
-        <summary><span class="section-kicker">Cadastro</span><strong id="asset-form-heading">Adicionar patrimônio</strong></summary>
-        <form id="asset-form" class="asset-form-grid">
-          <input type="hidden" name="id" />
-          <label>Número de patrimônio<input name="assetNumber" required maxlength="80" autocomplete="off" placeholder="Ex.: CRQ-00123" /></label>
-          <label>Categoria<select name="category" required>${categoryOptions("computacao")}</select></label>
-          <label>Tipo de dispositivo<select name="deviceType" required>${typeOptions("computacao")}</select></label>
-          <label>Nome do computador<input name="hostname" maxlength="120" autocomplete="off" placeholder="Preenchido pelo inventário OCS" /></label>
-          <label>Número de série<input name="serialNumber" maxlength="160" autocomplete="off" /></label>
-          <label>Departamento<select name="departmentId"><option value="">Sem departamento</option>${departments.map((department) => `<option value="${escapeHtml(department.id)}">${escapeHtml(department.name)}</option>`).join("")}</select></label>
-          <label>Localização<input name="location" maxlength="160" autocomplete="off" placeholder="Ex.: Sala 12" /></label>
-          <label>Responsável<select name="responsibleUserId"><option value="">Sem responsável</option>${users.filter((user) => user.active).sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR")).map((user) => `<option value="${escapeHtml(user.id)}">${escapeHtml(user.fullName)}</option>`).join("")}</select></label>
-          <label>Situação<select name="status" required>${statuses.map((status) => `<option value="${status}">${ASSET_STATUS_LABELS[status]}</option>`).join("")}</select></label>
-          <label class="asset-notes-field">Observações<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
-          <div class="row-actions asset-form-actions"><button class="primary-button" type="submit"><i data-lucide="save"></i>Salvar ativo</button><button class="ghost-button" id="asset-form-cancel" type="button">Cancelar</button></div>
-          <p id="asset-form-error" class="form-error" role="alert"></p>
-        </form>
-      </details>
 
       <section class="panel table-panel">
         <div class="panel-header"><div><span class="section-kicker">Inventário patrimonial</span><h2>Ativos cadastrados</h2></div><span id="assets-results-count" class="muted-text"></span></div>
@@ -115,17 +97,37 @@ export function renderAssetsView(assets: Asset[], departments: Department[], use
   `;
 }
 
-function resetAssetForm() {
-  const form = document.querySelector<HTMLFormElement>("#asset-form");
-  const panel = document.querySelector<HTMLDetailsElement>("#asset-form-panel");
-  const heading = document.querySelector<HTMLElement>("#asset-form-heading");
-  if (!form) return;
-  form.reset();
-  const id = form.elements.namedItem("id") as HTMLInputElement | null;
-  if (id) id.value = "";
-  if (heading) heading.textContent = "Adicionar patrimônio";
-  if (panel) panel.open = false;
-  syncAssetTypeOptions(form, "computacao");
+function renderAssetForm(asset: Asset | undefined, departments: Department[], users: User[]) {
+  const statuses: AssetStatus[] = ["em_uso", "estoque", "manutencao", "baixado"];
+  const heading = asset ? `Editar patrimônio ${asset.assetNumber}` : "Novo patrimônio";
+  return `
+    <div class="assets-page asset-editor-page">
+      <button id="asset-form-back" class="asset-back-button" type="button"><i data-lucide="arrow-left"></i>Voltar ao patrimônio</button>
+      <section class="panel asset-editor-panel">
+        <div class="asset-editor-heading"><span class="section-kicker">Patrimônio TIC</span><h2>${escapeHtml(heading)}</h2><p>Identificação, localização e situação do dispositivo.</p></div>
+        <form id="asset-form" class="asset-form-grid">
+          <label>Número de patrimônio<input name="assetNumber" required maxlength="80" autocomplete="off" placeholder="Ex.: CRQ-00123" value="${escapeHtml(asset?.assetNumber ?? "")}" /></label>
+          <label>Categoria<select name="category" required>${categoryOptions(asset?.category ?? "computacao")}</select></label>
+          <label>Tipo de dispositivo<select name="deviceType" required>${typeOptions(asset?.category ?? "computacao", asset?.deviceType ?? "Desktop")}</select></label>
+          <label>Nome do computador<input name="hostname" maxlength="120" autocomplete="off" placeholder="Preenchido pelo inventário OCS" value="${escapeHtml(asset?.hostname ?? "")}" /></label>
+          <label>Número de série<input name="serialNumber" maxlength="160" autocomplete="off" value="${escapeHtml(asset?.serialNumber ?? "")}" /></label>
+          <label>Departamento<select name="departmentId"><option value="">Sem departamento</option>${departments.map((department) => `<option value="${escapeHtml(department.id)}" ${asset?.departmentId === department.id ? "selected" : ""}>${escapeHtml(department.name)}</option>`).join("")}</select></label>
+          <label>Localização<input name="location" maxlength="160" autocomplete="off" placeholder="Ex.: Sala 12" value="${escapeHtml(asset?.location ?? "")}" /></label>
+          <label>Responsável<select name="responsibleUserId"><option value="">Sem responsável</option>${users.filter((user) => user.active).sort((a, b) => a.fullName.localeCompare(b.fullName, "pt-BR")).map((user) => `<option value="${escapeHtml(user.id)}" ${asset?.responsibleUserId === user.id ? "selected" : ""}>${escapeHtml(user.fullName)}</option>`).join("")}</select></label>
+          <label>Situação<select name="status" required>${statuses.map((status) => `<option value="${status}" ${asset?.status === status ? "selected" : ""}>${ASSET_STATUS_LABELS[status]}</option>`).join("")}</select></label>
+          <label class="asset-notes-field">Observações<textarea name="notes" rows="3" maxlength="1000">${escapeHtml(asset?.notes ?? "")}</textarea></label>
+          <div class="row-actions asset-form-actions"><button class="primary-button" type="submit"><i data-lucide="save"></i>Salvar patrimônio</button><button class="ghost-button" id="asset-form-cancel" type="button">Cancelar</button></div>
+          <p id="asset-form-error" class="form-error" role="alert"></p>
+        </form>
+      </section>
+    </div>
+  `;
+}
+
+export function renderAssetFormView(assets: Asset[], departments: Department[], users: User[], selectedAssetId?: string) {
+  currentAssets = assets;
+  const asset = selectedAssetId ? assets.find((item) => item.id === selectedAssetId) : undefined;
+  return renderAssetForm(asset, departments, users);
 }
 
 function syncAssetTypeOptions(form: HTMLFormElement, category: AssetCategory, selected = "") {
@@ -134,14 +136,12 @@ function syncAssetTypeOptions(form: HTMLFormElement, category: AssetCategory, se
   typeSelect.innerHTML = typeOptions(category, selected);
 }
 
-export function bindAssetsView(onSaved: () => Promise<void>) {
-  const form = document.querySelector<HTMLFormElement>("#asset-form");
-  if (!form) return;
+export function bindAssetsView(onCreate: () => void, onEdit: (asset: Asset) => void) {
   const search = document.querySelector<HTMLInputElement>("#asset-search");
   const categoryFilter = document.querySelector<HTMLSelectElement>("#asset-filter-category");
   const departmentFilter = document.querySelector<HTMLSelectElement>("#asset-filter-department");
   const statusFilter = document.querySelector<HTMLSelectElement>("#asset-filter-status");
-  const formError = document.querySelector<HTMLElement>("#asset-form-error");
+  document.querySelector<HTMLButtonElement>("#asset-create-button")?.addEventListener("click", onCreate);
 
   search?.addEventListener("input", () => { currentFilters.search = search.value; renderRows(); });
   categoryFilter?.addEventListener("change", () => { currentFilters.category = categoryFilter.value as AssetFilters["category"]; renderRows(); });
@@ -156,29 +156,18 @@ export function bindAssetsView(onSaved: () => Promise<void>) {
     renderRows();
   });
 
+  currentEditHandler = onEdit;
+  renderRows();
+}
+
+export function bindAssetFormView(selectedAssetId: string | undefined, onSaved: () => Promise<void>, onCancel: () => void) {
+  const form = document.querySelector<HTMLFormElement>("#asset-form");
+  if (!form) return;
+  const formError = document.querySelector<HTMLElement>("#asset-form-error");
   const categorySelect = form.elements.namedItem("category") as HTMLSelectElement | null;
   categorySelect?.addEventListener("change", () => syncAssetTypeOptions(form, categorySelect.value as AssetCategory));
-  document.querySelector<HTMLButtonElement>("#asset-form-cancel")?.addEventListener("click", resetAssetForm);
-  currentEditHandler = (asset) => {
-      const panel = document.querySelector<HTMLDetailsElement>("#asset-form-panel");
-      const heading = document.querySelector<HTMLElement>("#asset-form-heading");
-      if (panel) panel.open = true;
-      if (heading) heading.textContent = `Editar patrimônio ${asset.assetNumber}`;
-      for (const [key, value] of Object.entries({
-        id: asset.id, assetNumber: asset.assetNumber, hostname: asset.hostname ?? "", serialNumber: asset.serialNumber ?? "",
-        departmentId: asset.departmentId ?? "", location: asset.location ?? "", responsibleUserId: asset.responsibleUserId ?? "",
-        status: asset.status, notes: asset.notes ?? ""
-      })) {
-        const input = form.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
-        if (input) input.value = String(value);
-      }
-      if (categorySelect) {
-        categorySelect.value = asset.category;
-        syncAssetTypeOptions(form, asset.category, asset.deviceType);
-      }
-      form.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-
+  document.querySelector<HTMLButtonElement>("#asset-form-back")?.addEventListener("click", onCancel);
+  document.querySelector<HTMLButtonElement>("#asset-form-cancel")?.addEventListener("click", onCancel);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (formError) formError.textContent = "";
@@ -194,7 +183,7 @@ export function bindAssetsView(onSaved: () => Promise<void>) {
     const submit = form.querySelector<HTMLButtonElement>("button[type=submit]");
     if (submit) submit.disabled = true;
     try {
-      const existingId = String(formData.get("id") ?? "").trim();
+      const existingId = selectedAssetId ?? "";
       const payload: AssetInput = {
         id: existingId || createUuid(),
         assetNumber,
@@ -209,7 +198,6 @@ export function bindAssetsView(onSaved: () => Promise<void>) {
         notes: String(formData.get("notes") ?? "").trim() || undefined
       };
       await saveAssetInSupabase(payload);
-      resetAssetForm();
       await onSaved();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Não foi possível salvar o patrimônio.";
@@ -221,5 +209,4 @@ export function bindAssetsView(onSaved: () => Promise<void>) {
     }
   });
 
-  renderRows();
 }

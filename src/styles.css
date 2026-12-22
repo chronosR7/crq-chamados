@@ -11895,6 +11895,16 @@ html.low-power-mode .nav-button.notification-nav-button.has-unread .nav-notifica
   background: var(--surface);
 }
 
+.assets-summary-panel > .primary-button {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 16px;
+}
+
 .assets-summary-panel > div:first-child {
   min-width: 0;
 }
@@ -11925,32 +11935,30 @@ html.low-power-mode .nav-button.notification-nav-button.has-unread .nav-notifica
   line-height: 1.15;
 }
 
-.assets-form-panel summary {
-  display: flex;
+.asset-editor-page { max-width: 1080px; }
+
+.asset-back-button {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 38px;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0;
-  cursor: pointer;
-  list-style-position: inside;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   color: var(--text);
+  background: var(--surface);
+  font: 600 0.86rem/1 var(--font-body);
+  cursor: pointer;
 }
 
-.assets-form-panel summary::marker { color: var(--brand); }
+.asset-editor-panel { padding: 24px; }
 
-.assets-form-panel summary strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 1rem;
-  font-weight: 650;
-  line-height: 1.3;
-}
+.asset-editor-heading { margin-bottom: 22px; }
 
-.assets-form-panel[open] summary {
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
+.asset-editor-heading h2 { margin: 5px 0 4px; }
+
+.asset-editor-heading p { margin: 0; color: var(--muted); }
 
 .asset-form-grid,
 .asset-filters {
@@ -12119,6 +12127,8 @@ html.low-power-mode .nav-button.notification-nav-button.has-unread .nav-notifica
     padding: 20px;
   }
 
+  .assets-summary-panel > .primary-button { align-self: flex-start; }
+
   .assets-summary-metrics {
     display: grid;
     width: 100%;
@@ -12139,7 +12149,7 @@ html.low-power-mode .nav-button.notification-nav-button.has-unread .nav-notifica
     grid-template-columns: 1fr;
   }
 
-  .assets-form-panel,
+  .asset-editor-panel,
   .assets-page .table-panel {
     padding: 18px;
   }
