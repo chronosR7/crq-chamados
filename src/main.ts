@@ -1157,7 +1157,7 @@ function renderShell(user: User) {
           </button>
         </aside>
 
-        <main id="main-content" class="workspace" tabindex="-1">
+        <main id="main-content" class="workspace" tabindex="0">
           <header class="topbar">
             <div>
               <span class="section-kicker">${roleLabels[user.role]} · ${escapeHtml(departmentById(user.departmentId)?.name ?? "CRQ-12")}</span>
