@@ -12024,6 +12024,7 @@ html.low-power-mode .nav-button.notification-nav-button.has-unread .nav-notifica
 }
 
 .asset-form-actions {
+  display: flex;
   grid-column: 1 / -1;
   justify-content: flex-end;
   align-self: stretch;
